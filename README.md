@@ -21,12 +21,15 @@ Keep Terminal open for this mode. Choose a folder your terminal can already read
 | Action | Control |
 | --- | --- |
 | Move the panel | Drag the percentage |
+| Bring the panel forward without toggling | **Week → Show meter** |
 | Hide or restore | Control + Option + Command + M, or **Week → Show / Hide meter** |
 | Hide | × |
 | Check now | ↻ or **Week → Refresh now** |
 | Stop | **Week → Quit meter** |
 
-To change the shortcut, replace the letter in `shortcut.txt` with one uppercase A–Z and restart. The modifiers are fixed and key positions follow a US keyboard. The helper registers one Carbon shortcut. If registration fails, check the Week menu and choose another letter. A shortcut may overlap an app-specific command. Some full-screen apps can cover floating windows.
+The meter starts visible and requests all macOS Spaces. It brings an unexpectedly hidden panel back, retries when fully covered and moves an unreachable panel onto the main display. An explicit hide lasts until you show the meter or restart it. Exclusive full-screen apps and higher-level windows can still cover the panel.
+
+To change the shortcut, replace the letter in `shortcut.txt` with one uppercase A–Z and restart. The modifiers are fixed and key positions follow a US keyboard. The helper registers one Carbon shortcut. If registration fails, check the Week menu and choose another letter. A shortcut may overlap an app-specific command.
 
 ## How readings work
 
@@ -61,7 +64,7 @@ To re-enable, move the plist back to LaunchAgents and log in again. To uninstall
 
 ## Tests and screenshot
 
-- `node test.cjs` runs offline with synthetic windows and checks validation, freshness, errors and reset behavior.
+- `node test.cjs` checks validation, freshness, errors and resets offline. Simulated displays exercise visibility recovery, manual hiding and display removal.
 - `/bin/zsh Meter.command --example` regenerates the example PNG on a Mac with a display. It renders the panel's own view without starting the account reader or registering a shortcut.
 - Optional integration test with the meter closed — `/bin/zsh Meter.command --test` performs two real account reads, tests the helper's internal event queue and prints display values. Keep that output private. Test the actual shortcut separately with another app focused.
 

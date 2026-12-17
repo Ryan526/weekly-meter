@@ -20,6 +20,7 @@ function run(args) {
     panel.backgroundColor = $.NSColor.clearColor
     panel.hasShadow = true
     panel.hidesOnDeactivate = false
+    panel.canHide = false
     panel.movableByWindowBackground = true
     panel.level = $.NSFloatingWindowLevel
     panel.collectionBehavior = $.NSWindowCollectionBehaviorCanJoinAllSpaces | $.NSWindowCollectionBehaviorFullScreenAuxiliary
@@ -103,9 +104,36 @@ function run(args) {
         reset.stringValue = visible ? 'Resets  ' + format(sample.reset,'EEE, MMM d · h:mm a z') : problem || 'Checking…'
         stamp.stringValue = sample ? (problem && error ? error + ' · ' + format(sample.checked,'HH:mm:ss') : 'Checked  ' + format(sample.checked,'MMM d, h:mm:ss a')) : 'No reading yet'
     }
+    // Keep the user's preference separate from AppKit's current window state.
+    let wantsPanel = true
+    let lastRaise = 0
+    function restoreIfNeeded(force) {
+        if (!wantsPanel) return
+        const screens = $.NSScreen.screens
+        if (!screens.count) return
+        const f = panel.frame
+        let reachable = false
+        for (let i = 0; i < screens.count; i++) {
+            const r = screens.objectAtIndex(i).visibleFrame
+            const width = Math.min(f.origin.x + f.size.width, r.origin.x + r.size.width) - Math.max(f.origin.x, r.origin.x)
+            const height = Math.min(f.origin.y + f.size.height, r.origin.y + r.size.height) - Math.max(f.origin.y, r.origin.y)
+            if (width >= 100 && height >= 60) reachable = true
+        }
+        if (!reachable) {
+            const r = screens.objectAtIndex(0).visibleFrame
+            panel.setFrameOrigin($.NSMakePoint(r.origin.x + r.size.width - f.size.width - 20,
+                                              r.origin.y + r.size.height - f.size.height - 20))
+        }
+        const covered = !(panel.occlusionState & $.NSWindowOcclusionStateVisible)
+        if (force || !reachable || !panel.visible || (covered && Date.now() - lastRaise > 5000)) {
+            panel.orderFrontRegardless
+            lastRaise = Date.now()
+        }
+    }
     function toggle() {
-        if (panel.visible) panel.orderOut(null)
-        else panel.orderFrontRegardless
+        wantsPanel = !wantsPanel
+        if (wantsPanel) restoreIfNeeded(true)
+        else panel.orderOut(null)
     }
     function stop() {
         app.stop(null)
@@ -138,6 +166,7 @@ function run(args) {
         if (files.fileExistsAtPath('.toggle')) {
             if (files.removeItemAtPathError('.toggle',null)) toggle()
         }
+        restoreIfNeeded(false)
         tick()
         if (testing && attempts >= 2 && !task) {
             console.log(JSON.stringify([attempts,ObjC.unwrap(heading.stringValue),ObjC.unwrap(amount.stringValue),ObjC.unwrap(reset.stringValue),ObjC.unwrap(stamp.stringValue),ObjC.unwrap(hint.title),error]))
@@ -154,6 +183,7 @@ function run(args) {
     }})
     root.addSubview($.MeterDrag.alloc.initWithFrame(rect(0,0,189,116)))
     ObjC.registerSubclass({name:'MeterActions',methods:{
+        'reveal:':action(function(){wantsPanel = true; restoreIfNeeded(true)}),
         'update:':action(refresh),'dismiss:':action(stop),'flip:':action(toggle),
         'cycle:':action(cycle),'receive:':action(receive)
     }})
@@ -190,6 +220,7 @@ function run(args) {
         entry.target = actions
         return entry
     }
+    option('Show meter','reveal:')
     option('Show / Hide meter','flip:')
     hint = option('Checking shortcut…','flip:')
     hint.enabled = false

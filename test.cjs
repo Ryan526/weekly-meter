@@ -29,3 +29,44 @@ assert.equal(status(sample,null,now+180000),'Stale')
 assert.equal(status(sample,null,now-1),'Stale')
 assert.equal(status(sample,'Failed',sample.reset),'Reset passed')
 console.log('Weekly window, validation, freshness, error and reset tests passed.')
+
+// Run the panel policy against simulated screens without opening a window.
+const source = fs.readFileSync('meter.js', 'utf8')
+const policy = source.slice(source.indexOf('    let wantsPanel'), source.indexOf('    function stop()'))
+const panel = {
+  visible: true, occlusionState: 2, raises: 0,
+  frame: {origin:{x:50,y:100}, size:{width:254,height:116}},
+  orderOut() { this.visible = false },
+  get orderFrontRegardless() { this.raised = true; this.raises++; this.visible = true },
+  setFrameOrigin(p) { this.frame.origin = p }
+}
+const screens = {
+  count: 2,
+  objectAtIndex(i) {
+    return {visibleFrame:{origin:{x:i*1200,y:0},size:{width:1200,height:800}}}
+  }
+}
+const $ = {NSWindowOcclusionStateVisible:2, NSMakePoint:(x,y)=>({x,y}), NSScreen:{screens}}
+const {restoreIfNeeded:restore, toggle} = vm.runInNewContext(policy+'\n;({restoreIfNeeded,toggle})', {panel,$})
+restore(false)
+assert.equal(panel.raises,0)
+panel.occlusionState = 0
+restore(false)
+restore(false)
+assert.equal(panel.raises,1)
+panel.visible = false
+restore(false)
+assert.equal(panel.visible,true)
+panel.frame.origin.x = 1500
+restore(false)
+assert.equal(panel.frame.origin.x,1500)
+toggle()
+screens.count = 1
+restore(false)
+restore(true)
+assert.equal(panel.visible,false)
+toggle()
+assert.equal(panel.visible,true)
+assert.equal(panel.frame.origin.x,926)
+assert.match(source,/NSWindowCollectionBehaviorCanJoinAllSpaces \| \$\.NSWindowCollectionBehaviorFullScreenAuxiliary/)
+console.log('Visibility recovery, cooldown, explicit hide/show and display removal tests passed.')
