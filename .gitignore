@@ -1,0 +1,9 @@
+.DS_Store
+._*
+.verify
+.toggle
+.show
+*.app/
+*.log
+.env*
+node_modules/

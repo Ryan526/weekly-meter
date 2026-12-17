@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const weekly = require('./usage.cjs')
+const context = {ObjC:{import(){}}}
+vm.runInNewContext(fs.readFileSync('meter.js','utf8'), context)
+const status = context.statusOf
+const now = 1700000000000
+const window = {windowDurationMins:10080,usedPercent:26,resetsAt:now/1000+3600}
+const five = {...window,windowDurationMins:300}
+const bucket = (primary, secondary) => ({limitId:'codex', primary, secondary})
+const read = (a,b) => weekly({rateLimits:bucket(a,b)},now)
+const sample = read(five,window)
+assert.deepEqual(sample,{remaining:74,reset:now+3600000,checked:now})
+assert.deepEqual(read(window),sample)
+assert.deepEqual(weekly({rateLimitsByLimitId:{codex:bucket(window),other:bucket(five)}},now),sample)
+assert.throws(()=>weekly({rateLimitsByLimitId:{other:bucket(window)},rateLimits:bucket(window)},now))
+assert.throws(()=>read(five))
+assert.throws(()=>read(window,window))
+for (const usedPercent of [null, NaN, -1, 102, '12']) assert.throws(()=>read({...window,usedPercent}))
+for (const resetsAt of [null, now/1000, now, undefined]) assert.throws(()=>read({...window,resetsAt}))
+assert.equal(read({...window,usedPercent:100}).remaining,0)
+assert.equal(read({...window,usedPercent:0}).remaining,100)
+assert.equal(status(null,null,now),'Checking…')
+assert.equal(status(null,'Failed',now),'Failed')
+assert.equal(status(sample,null,now),'')
+assert.match(status(sample,'Failed',now),/^Stale/)
+assert.equal(status(sample,null,now+180000),'Stale')
+assert.equal(status(sample,null,now-1),'Stale')
+assert.equal(status(sample,'Failed',sample.reset),'Reset passed')
+console.log('Weekly window, validation, freshness, error and reset tests passed.')
